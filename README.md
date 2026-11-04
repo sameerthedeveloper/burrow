@@ -21,11 +21,12 @@ open Burrow.app
 2. Set **Root Directory** to `web`. Vercel detects Next.js; leave the build settings alone.
 3. Deploy. Every push to `main` redeploys.
 
-The download button points at `https://github.com/<repo>/releases/latest/download/Burrow.zip`. To publish it:
+The download button points at `https://github.com/<repo>/releases/latest/download/Burrow.dmg`. To publish it:
 
 ```bash
-scripts/bundle.sh && ditto -c -k --keepParent Burrow.app Burrow.zip
-gh release create v0.1.0 Burrow.zip --title "Burrow 0.1.0"
+scripts/make_dmg.sh
+cp dist/Burrow-0.1.0.dmg Burrow.dmg
+gh release create v0.1.0 Burrow.dmg --title "Burrow 0.1.0"
 ```
 
 The release link works for visitors only when the repo is public. Set `NEXT_PUBLIC_GITHUB_REPO` (owner/name) in Vercel to point downloads at a different public repo.
