@@ -2,6 +2,9 @@
 # Builds, signs and packs Burrow into dist/Burrow-<version>.dmg with a styled install window.
 # Signing identity: $SIGN_IDENTITY, else the first Developer ID, else the first Apple Development
 # certificate, else ad-hoc. Only a Developer ID plus notarization passes Gatekeeper on other Macs.
+# To notarize: store credentials once with
+#   xcrun notarytool store-credentials burrow-notary --apple-id <id> --team-id <TEAM> --password <app-specific password>
+# then run:  NOTARY_PROFILE=burrow-notary scripts/make_dmg.sh
 # The window layout is set through Finder, so macOS may ask to let Terminal control Finder.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -67,4 +70,17 @@ hdiutil convert "$RW" -format UDZO -imagekey zlib-level=9 -o "$DMG" >/dev/null
 rm -rf "$STAGE" "$(dirname "$RW")"
 codesign --force --sign "$IDENTITY" --timestamp "$DMG"
 hdiutil verify "$DMG" | tail -1
+
+if security find-identity -v -p codesigning | grep "$IDENTITY" | grep -q "Developer ID Application"; then
+  if [ -n "${NOTARY_PROFILE:-}" ]; then
+    echo "Notarizing (usually a few minutes)..."
+    xcrun notarytool submit "$DMG" --keychain-profile "$NOTARY_PROFILE" --wait
+    xcrun stapler staple "$DMG"
+    spctl -a -t open --context context:primary-signature -v "$DMG"
+  else
+    echo "Signed with Developer ID but not notarized: set NOTARY_PROFILE to finish." >&2
+  fi
+else
+  echo "Not a Developer ID signature: other Macs will block this build. See the notes in this script." >&2
+fi
 echo "Built $DMG ($(du -h "$DMG" | cut -f1))"
