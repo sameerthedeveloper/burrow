@@ -1,3 +1,4 @@
 .build/
 Burrow.app/
 .DS_Store
+dist/
