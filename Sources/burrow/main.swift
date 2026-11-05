@@ -7,14 +7,20 @@ let usage = """
     Usage:
       burrow scan   [--json] [--no-projects]
       burrow clean  [--apply] [--review] [--trash]
+      burrow ai     [status | off [--keep id,id] [--apply]]
 
     clean never deletes unless you pass --apply. Without --review it only
     touches items marked safe.
+
+    ai status lists Apple Intelligence features and the size of their models.
+    ai off shows what it would remove. With --apply it deletes the models and
+    opens a profile for you to approve in System Settings, which locks the
+    features off and stops the models downloading again.
     """
 
 var args = Array(CommandLine.arguments.dropFirst())
 let first = args.first
-guard let command = first, ["scan", "clean"].contains(command) else {
+guard let command = first, ["scan", "clean", "ai"].contains(command) else {
     print(usage)
     exit(first == nil || first == "--help" ? 0 : 2)
 }
@@ -22,6 +28,50 @@ args.removeFirst()
 let flags = Set(args)
 
 func err(_ s: String) { FileHandle.standardError.write(Data((s + "\n").utf8)) }
+
+if command == "ai" {
+    let sub = args.first ?? "status"
+    let keep = Set(flags.contains("--keep") ? (args.drop { $0 != "--keep" }.dropFirst().first ?? "").split(separator: ",").map(String.init) : [])
+    let unknown = keep.subtracting(AppleIntelligence.featureIDs)
+    guard unknown.isEmpty else {
+        err("Unknown feature: \(unknown.sorted().joined(separator: ", ")). Known: \(AppleIntelligence.featureIDs.joined(separator: ", "))")
+        exit(2)
+    }
+    guard AppleIntelligence.isAvailable else {
+        err("Apple's asset service is not available on this Mac, so there is nothing to remove.")
+        exit(1)
+    }
+    switch sub {
+    case "status":
+        for f in AppleIntelligence.features() {
+            let size = f.modelBytes.map { $0 > 0 ? formatBytes($0) : "" } ?? "?"
+            print("  \(f.state.rawValue.padding(toLength: 10, withPad: " ", startingAt: 0))\(f.title.padding(toLength: 40, withPad: " ", startingAt: 0))\(size)")
+        }
+        print("\nModels on disk: \(formatBytes(AppleIntelligence.totalModelBytes()))")
+        print("Profile: \(AppleIntelligence.profileInstalled ? "installed, features locked off" : "not installed")")
+    case "off":
+        let plan = AppleIntelligence.removableModels(keeping: keep)
+        print("Would remove \(plan.names.count) model sets, \(formatBytes(plan.bytes)):")
+        plan.names.forEach { print("  \($0)") }
+        if !flags.contains("--apply") {
+            print("\nDry run. Nothing was changed. Add --apply to delete the models and open the profile.")
+            exit(0)
+        }
+        do {
+            let refused = try AppleIntelligence.removeModels(keeping: keep)
+            refused.forEach { print("  left alone \($0.set): \($0.reason)") }
+            try AppleIntelligence.presentProfile(keeping: keep)
+            print("Models removed. Approve the profile in System Settings > Privacy & Security > Profiles to lock the features off.")
+        } catch {
+            err("Failed: \(error)")
+            exit(1)
+        }
+    default:
+        print(usage)
+        exit(2)
+    }
+    exit(0)
+}
 
 var options = ScanOptions()
 options.includeProjects = !flags.contains("--no-projects")

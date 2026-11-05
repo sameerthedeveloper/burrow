@@ -6,10 +6,11 @@ struct BurrowApp: App {
 
     var body: some Scene {
         WindowGroup("Burrow") {
-            ContentView()
+            RootView()
                 .environment(model)
                 .frame(minWidth: 880, minHeight: 580)
         }
+        .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentMinSize)
         .defaultSize(width: 1000, height: 660)
     }

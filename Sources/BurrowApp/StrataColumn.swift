@@ -1,19 +1,29 @@
 import BurrowCore
 import SwiftUI
 
-/// A soil cross-section. Each layer is a category, as tall as the space it takes.
+/// One layer of the cross-section, whatever it stands for.
+struct StrataLayer: Identifiable {
+    let id: String
+    let title: String
+    let bytes: Int64
+    let color: Color
+    let darkText: Bool
+    let pattern: Pattern
+}
+
+/// A soil cross-section. Each layer is as tall as the space it takes.
 ///
 /// `reveal` digs the column open top to bottom after a scan. `progress` carries
 /// layers from `before` to `after` once items are removed; the emptied ground
 /// opens up above what is left. Both animate through `animatableData`.
 struct StrataColumn: View, Animatable {
-    let before: [LayerTotal]
-    let after: [LayerTotal]
-    @Binding var focus: BurrowCore.Category?
+    let before: [StrataLayer]
+    let after: [StrataLayer]
+    @Binding var focus: String?
     var progress: Double
     var reveal: Double
 
-    @State private var hovered: BurrowCore.Category?
+    @State private var hovered: String?
 
     var animatableData: AnimatablePair<Double, Double> {
         get { .init(progress, reveal) }
@@ -21,7 +31,7 @@ struct StrataColumn: View, Animatable {
     }
 
     private struct Layer {
-        let category: BurrowCore.Category
+        let source: StrataLayer
         let bytes: Int64
         let top: CGFloat
         let bottom: CGFloat
@@ -30,11 +40,11 @@ struct StrataColumn: View, Animatable {
     }
 
     private func layout(height: CGFloat) -> [Layer] {
-        let afterBytes = Dictionary(uniqueKeysWithValues: after.map { ($0.category, $0.bytes) })
-        let shown: [(BurrowCore.Category, Double, Double)] = before.map { b in
-            let a = Double(afterBytes[b.category] ?? 0)
+        let afterBytes = Dictionary(uniqueKeysWithValues: after.map { ($0.id, $0.bytes) })
+        let shown: [(StrataLayer, Double, Double)] = before.map { b in
+            let a = Double(afterBytes[b.id] ?? 0)
             let start = Double(b.bytes)
-            return (b.category, start + (a - start) * progress, start)
+            return (b, start + (a - start) * progress, start)
         }
         let beforeTotal = shown.reduce(0) { $0 + $1.2 }
         let shownTotal = shown.reduce(0) { $0 + $1.1 }
@@ -48,7 +58,7 @@ struct StrataColumn: View, Animatable {
         return shown.enumerated().map { i, s in
             let h = minH[i] + free * CGFloat(s.1 / shownTotal)
             defer { y += h }
-            return Layer(category: s.0, bytes: Int64(s.1), top: y, bottom: y + h, index: i)
+            return Layer(source: s.0, bytes: Int64(s.1), top: y, bottom: y + h, index: i)
         }
     }
 
@@ -77,40 +87,41 @@ struct StrataColumn: View, Animatable {
                             }
                             p.closeSubpath()
                         }
-                        let dim = focus != nil && focus != l.category
+                        let dim = focus != nil && focus != l.source.id
                         var c = ctx
                         c.opacity = dim ? 0.38 : 1
-                        c.fill(path, with: .color(l.category.layerColor))
+                        c.fill(path, with: .color(l.source.color))
                         c.clip(to: path)
-                        Self.texture(&c, l.category, rect: CGRect(x: 0, y: l.top - 6, width: size.width, height: l.height + 12))
-                        if hovered == l.category { c.fill(path, with: .color(.white.opacity(0.14))) }
+                        Self.texture(&c, l.source, rect: CGRect(x: 0, y: l.top - 6, width: size.width, height: l.height + 12))
+                        if hovered == l.source.id { c.fill(path, with: .color(.white.opacity(0.14))) }
                     }
                 }
 
-                ForEach(layers, id: \.category) { l in
+                ForEach(layers, id: \.source.id) { l in
                     Button {
-                        withAnimation(.smooth(duration: 0.28)) { focus = focus == l.category ? nil : l.category }
+                        withAnimation(.smooth(duration: 0.28)) { focus = focus == l.source.id ? nil : l.source.id }
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(l.category.title)
+                            Text(l.source.title)
                                 .font(.system(size: 12, weight: .semibold))
                                 .lineLimit(2)
                             Text(formatBytes(l.bytes))
                                 .font(Theme.serif(15))
                                 .monospacedDigit()
                         }
-                        .foregroundStyle(l.category.layerTextIsDark ? Color(hex: 0x232A25) : .white)
-                        .shadow(color: l.category.layerTextIsDark ? .clear : .black.opacity(0.35), radius: 1.5)
-                        .padding(.horizontal, 14)
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, 10).padding(.vertical, 6)
+                        .glassSurface(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .padding(.horizontal, 10)
                         .opacity(Double(min(1, max(0, (l.height - 34) / 14))))
                         .frame(width: w, height: max(l.height, 1), alignment: .leading)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .onHover { inside in hovered = inside ? l.category : (hovered == l.category ? nil : hovered) }
+                    .onHover { inside in hovered = inside ? l.source.id : (hovered == l.source.id ? nil : hovered) }
                     .offset(y: l.top)
-                    .accessibilityLabel("\(l.category.title), \(formatBytes(l.bytes))")
-                    .accessibilityAddTraits(focus == l.category ? .isSelected : [])
+                    .accessibilityLabel("\(l.source.title), \(formatBytes(l.bytes))")
+                    .accessibilityAddTraits(focus == l.source.id ? .isSelected : [])
                 }
             }
             .mask(alignment: .top) {
@@ -119,8 +130,8 @@ struct StrataColumn: View, Animatable {
         }
     }
 
-    private static func texture(_ c: inout GraphicsContext, _ cat: BurrowCore.Category, rect: CGRect) {
-        let ink: Color = cat.layerTextIsDark ? .black.opacity(0.16) : .white.opacity(0.16)
+    private static func texture(_ c: inout GraphicsContext, _ cat: StrataLayer, rect: CGRect) {
+        let ink: Color = cat.darkText ? .black.opacity(0.16) : .white.opacity(0.16)
         switch cat.pattern {
         case .dots, .bigDots:
             let step: CGFloat = cat.pattern == .dots ? 9 : 16

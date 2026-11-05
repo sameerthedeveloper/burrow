@@ -2,8 +2,8 @@
 
 A native Swift Mac cleaner that shows its work. Finds caches, stale project build folders and leftovers of deleted apps, and removes nothing until you review it.
 
-- `Sources/BurrowCore`: scanner, rules and the safety guard every removal passes through
-- `Sources/burrow`: command line tool (`burrow scan`, `burrow clean`, dry run by default)
+- `Sources/BurrowCore`: scanner, rules and the safety guard every removal passes through; `AppleIntelligence/` turns off Apple Intelligence and deletes its models (adapted from [RemoveMacAI](https://github.com/omlahore/RemoveMacAI), MIT; see `THIRD-PARTY-NOTICES.md`)
+- `Sources/burrow`: command line tool (`burrow scan`, `burrow clean`, `burrow ai`; dry run by default)
 - `Sources/BurrowApp`: SwiftUI app
 - `web/`: Next.js landing page
 - `scripts/bundle.sh`: builds `Burrow.app`; `scripts/make_icon.swift` redraws the icon

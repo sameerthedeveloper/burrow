@@ -14,7 +14,7 @@ struct ContentView: View {
                 switch model.phase {
                 case .results, .cleaning, .done:
                     StrataColumn(
-                        before: model.beforeTotals, after: model.totals, focus: $model.focus,
+                        before: model.beforeLayers, after: model.layers, focus: $model.focusID,
                         progress: model.shrink, reveal: model.reveal)
                 case .scanning: EmptyStrata(scanning: true)
                 case .idle: EmptyStrata()
@@ -92,15 +92,14 @@ struct IdleView: View {
                 } label: {
                     Text("Scan this Mac").font(.system(size: 15, weight: .semibold)).padding(.horizontal, 10).padding(.vertical, 4)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(Theme.moss)
+                .glassButton(prominent: true, tint: Theme.moss)
                 .controlSize(.large)
                 .keyboardShortcut(.defaultAction)
 
                 Button("Allow Full Disk Access") {
                     NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")!)
                 }
-                .buttonStyle(.link)
+                .glassButton().controlSize(.large)
                 .help("Lets Burrow see protected folders such as iPhone backups")
             }
             Spacer()
@@ -128,74 +127,78 @@ struct ResultsView: View {
     @Binding var confirming: Bool
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            Rectangle().fill(Theme.rule).frame(height: 1)
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(model.visible) { item in
-                        VStack(spacing: 0) {
-                            ItemRow(item: item)
-                            Rectangle().fill(Theme.rule.opacity(0.6)).frame(height: 1).padding(.leading, 52)
-                        }
-                        .transition(.opacity.combined(with: .offset(y: 6)))
+        ScrollView {
+            LazyVStack(spacing: 0) {
+                ForEach(model.visible) { item in
+                    VStack(spacing: 0) {
+                        ItemRow(item: item)
+                        Rectangle().fill(Theme.rule.opacity(0.6)).frame(height: 1).padding(.leading, 52)
                     }
+                    .transition(.opacity.combined(with: .offset(y: 6)))
                 }
-                .animation(.smooth(duration: 0.28), value: model.focus)
             }
-            Rectangle().fill(Theme.rule).frame(height: 1)
-            actionBar
+            .animation(.smooth(duration: 0.28), value: model.focus)
         }
+        // The list scrolls underneath the glass.
+        .safeAreaInset(edge: .top, spacing: 0) { header }
+        .safeAreaInset(edge: .bottom, spacing: 0) { actionBar }
     }
 
     private var header: some View {
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(model.focus?.title ?? "Everything found")
-                    .font(Theme.serif(26))
-                    .contentTransition(.interpolate)
-                Text("\(model.visible.count) items, \(formatBytes(model.visible.reduce(0) { $0 + $1.bytes }))")
-                    .font(.system(size: 13)).foregroundStyle(Theme.inkSoft)
-                    .contentTransition(.numericText())
+        GlassGroup {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(model.focus?.title ?? "Everything found")
+                        .font(Theme.serif(26))
+                        .contentTransition(.interpolate)
+                    Text("\(model.visible.count) items, \(formatBytes(model.visible.reduce(0) { $0 + $1.bytes }))")
+                        .font(.system(size: 13)).foregroundStyle(Theme.inkSoft)
+                        .contentTransition(.numericText())
+                }
+                .animation(.smooth(duration: 0.28), value: model.focus)
+                Spacer()
+                Button("Select recommended") { model.selectRecommended() }
+                    .glassButton().controlSize(.small)
+                Button("Clear") { model.clearSelection() }
+                    .glassButton().controlSize(.small)
             }
-            .animation(.smooth(duration: 0.28), value: model.focus)
-            Spacer()
-            Button("Select recommended") { model.selectRecommended() }
-            Button("Clear") { model.clearSelection() }
+            .padding(.horizontal, 20).padding(.vertical, 14)
+            .glassSurface(RoundedRectangle(cornerRadius: 24, style: .continuous))
         }
-        .buttonStyle(.link)
-        .padding(.horizontal, 24).padding(.vertical, 18)
+        .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 4)
     }
 
     private var actionBar: some View {
-        HStack(spacing: 14) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(model.selectedItems.count) selected, \(formatBytes(model.selectedBytes))")
-                    .font(.system(size: 13, weight: .medium))
-                    .contentTransition(.numericText())
-                if model.trashBytes > 0 {
-                    Text("\(formatBytes(model.trashBytes)) goes to the Trash so you can restore it.")
-                        .font(.system(size: 12)).foregroundStyle(Theme.inkSoft)
-                        .transition(.opacity)
+        GlassGroup {
+            HStack(spacing: 14) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(model.selectedItems.count) selected, \(formatBytes(model.selectedBytes))")
+                        .font(.system(size: 13, weight: .medium))
+                        .contentTransition(.numericText())
+                    if model.trashBytes > 0 {
+                        Text("\(formatBytes(model.trashBytes)) goes to the Trash so you can restore it.")
+                            .font(.system(size: 12)).foregroundStyle(Theme.inkSoft)
+                            .transition(.opacity)
+                    }
                 }
+                .animation(.snappy(duration: 0.25), value: model.checked)
+                Spacer()
+                Button {
+                    confirming = true
+                } label: {
+                    Text("Remove \(formatBytes(model.selectedBytes))")
+                        .font(.system(size: 14, weight: .semibold)).padding(.horizontal, 6)
+                        .contentTransition(.numericText())
+                }
+                .glassButton(prominent: true, tint: Theme.ember)
+                .controlSize(.large)
+                .disabled(model.selectedItems.isEmpty)
+                .animation(.snappy(duration: 0.25), value: model.checked)
             }
-            .animation(.snappy(duration: 0.25), value: model.checked)
-            Spacer()
-            Button {
-                confirming = true
-            } label: {
-                Text("Remove \(formatBytes(model.selectedBytes))")
-                    .font(.system(size: 14, weight: .semibold)).padding(.horizontal, 6)
-                    .contentTransition(.numericText())
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(Theme.ember)
-            .controlSize(.large)
-            .disabled(model.selectedItems.isEmpty)
-            .animation(.snappy(duration: 0.25), value: model.checked)
+            .padding(.horizontal, 20).padding(.vertical, 12)
+            .glassSurface(RoundedRectangle(cornerRadius: 28, style: .continuous))
         }
-        .padding(.horizontal, 24).padding(.vertical, 14)
-        .background(Theme.panel)
+        .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 14)
     }
 }
 
@@ -236,8 +239,8 @@ struct ItemRow: View {
                     if item.risk == .review {
                         Text("Check first")
                             .font(.system(size: 11, weight: .medium))
-                            .padding(.horizontal, 6).padding(.vertical, 1)
-                            .overlay(Capsule().stroke(Theme.inkSoft.opacity(0.6), lineWidth: 1))
+                            .padding(.horizontal, 9).padding(.vertical, 2)
+                            .glassSurface(Capsule())
                             .foregroundStyle(Theme.inkSoft)
                     }
                 }
@@ -314,9 +317,9 @@ struct DoneView: View {
                 }
                 HStack(spacing: 14) {
                     Button("Scan again") { Task { await model.scan() } }
-                        .buttonStyle(.borderedProminent).tint(Theme.moss).controlSize(.large)
+                        .glassButton(prominent: true, tint: Theme.moss).controlSize(.large)
                     Button("Open Trash") { NSWorkspace.shared.open(URL(fileURLWithPath: NSHomeDirectory() + "/.Trash")) }
-                        .buttonStyle(.link)
+                        .glassButton().controlSize(.large)
                 }
                 .padding(.top, 8)
             }
