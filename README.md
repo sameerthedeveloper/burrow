@@ -25,8 +25,8 @@ The download button points at `https://github.com/<repo>/releases/latest/downloa
 
 ```bash
 scripts/make_dmg.sh
-cp dist/Burrow-0.1.0.dmg Burrow.dmg
-gh release create v0.1.0 Burrow.dmg --title "Burrow 0.1.0"
+cp dist/Burrow-0.2.0.dmg Burrow.dmg
+gh release create v0.2.0 Burrow.dmg --title "Burrow 0.2.0"
 ```
 
 The release link works for visitors only when the repo is public. Set `NEXT_PUBLIC_GITHUB_REPO` (owner/name) in Vercel to point downloads at a different public repo.

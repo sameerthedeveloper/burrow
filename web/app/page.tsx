@@ -1,5 +1,6 @@
-import Image from "next/image";
+import Header from "@/components/Header";
 import Hero from "@/components/Hero";
+import Intro from "@/components/Intro";
 import { DOWNLOAD_URL, REPO_URL, VERSION } from "@/lib/config";
 
 const guards = [
@@ -9,7 +10,7 @@ const guards = [
   },
   {
     title: "It refuses to touch your files",
-    body: "Documents, Desktop, Pictures, Keychains and your SSH keys are off limits, whatever a rule says. Burrow only works inside caches, logs, developer folders and build output.",
+    body: "Pictures, Keychains, Mail and your SSH keys are off limits, whatever a rule says. In Documents, the only thing it can remove is build output such as node_modules, never your source.",
   },
   {
     title: "It leaves running apps alone",
@@ -21,14 +22,15 @@ const guards = [
   },
 ];
 
-const places = [
-  ["Old project builds", "node_modules, Pods, .next, target and .venv in projects you have not touched for 45 days. Activity comes from git and lockfile dates."],
-  ["Package caches", "npm, Gradle, Cargo, Go, pnpm, Homebrew and the like. They download again when needed."],
-  ["App caches", "The Caches folder in your Library. System caches are marked Check first."],
-  ["Xcode & simulators", "DerivedData, simulator caches and debug symbols for iOS versions you no longer use."],
-  ["Installers & backups", "Disk images and packages in Downloads older than 30 days, and old device backups."],
-  ["Leftovers of deleted apps", "Support files whose app is gone, matched by bundle identifier against what is installed."],
-  ["Logs", "Log files older than two weeks."],
+const aiFeatures = [
+  "Siri",
+  "Writing Tools",
+  "Genmoji",
+  "Image Playground",
+  "Mail, Messages and Safari summaries",
+  "Notification summaries",
+  "Photos Clean Up",
+  "Xcode code completion",
 ];
 
 const cli = `$ burrow clean
@@ -40,27 +42,17 @@ Dry run. Nothing was changed. Add --apply to clean.
 export default function Home() {
   return (
     <>
-      <header className="bar">
-        <a className="brand" href="#top" aria-label="Burrow home">
-          <Image src="/icon.png" alt="" width={32} height={32} priority />
-          <span>Burrow</span>
-        </a>
-        <nav aria-label="Sections">
-          <a href="#safety">Safety</a>
-          <a href="#places">What it finds</a>
-          <a href="#cli">Command line</a>
-          <a href={REPO_URL}>Source</a>
-        </nav>
-      </header>
+      <Intro />
+      <Header />
 
       <main id="top">
         <Hero />
 
         <section className="band" id="safety">
           <h2 className="section-title">Nothing leaves without your say.</h2>
-          <dl className="rows">
+          <dl className="guards">
             {guards.map((g) => (
-              <div key={g.title} className="row">
+              <div key={g.title}>
                 <dt>{g.title}</dt>
                 <dd>{g.body}</dd>
               </div>
@@ -68,23 +60,32 @@ export default function Home() {
           </dl>
         </section>
 
-        <section className="band" id="places">
-          <h2 className="section-title">Seven places it looks.</h2>
-          <dl className="rows">
-            {places.map(([t, b]) => (
-              <div key={t} className="row">
-                <dt>{t}</dt>
-                <dd>{b}</dd>
-              </div>
-            ))}
-          </dl>
+        <section className="band" id="intelligence">
+          <div className="split">
+            <div>
+              <h2 className="section-title">Not using Apple Intelligence? Take the space back.</h2>
+              <p className="copy">
+                Burrow shows how much disk its models take, deletes them, and opens a profile that keeps macOS from
+                downloading them again. You approve it in System Settings, and removing it there undoes the lock.
+              </p>
+              <p className="copy">
+                Keep anything you still use. Models are deleted outright, not sent to the Trash. Features depend on your
+                version of macOS.
+              </p>
+            </div>
+            <ul className="features" aria-label="Features you can turn off">
+              {aiFeatures.map((f) => (
+                <li key={f}>{f}</li>
+              ))}
+            </ul>
+          </div>
         </section>
 
         <section className="band" id="cli">
           <h2 className="section-title">Prefer the terminal?</h2>
           <div className="cli-grid">
             <p className="cli-copy">
-              The same engine ships as <code>burrow</code>. It is a dry run unless you pass <code>--apply</code>, so you
+              The same engine runs as <code>burrow</code>, which you get by building from source. It is a dry run unless you pass <code>--apply</code>, so you
               can look before you commit. Safe items only by default; add <code>--review</code> to include the rest.
             </p>
             <pre className="code" aria-label="Example output of burrow clean">
@@ -101,11 +102,11 @@ export default function Home() {
               <a className="button" href={DOWNLOAD_URL} download>
                 Download for Mac
               </a>
-              <span className="meta">Version {VERSION}, macOS 14 or later, Apple silicon</span>
+              <span className="meta">Version {VERSION}, macOS 14 or later, Apple silicon or Intel</span>
             </div>
             <p className="fine">
-              Burrow is not notarized yet. The first time you open it, right-click the app and choose Open. For the
-              fullest scan, allow Full Disk Access in System Settings.
+              Burrow is not notarized yet, so macOS blocks it the first time. Open it once, then go to System Settings,
+              Privacy &amp; Security, and choose Open Anyway. For the fullest scan, allow Full Disk Access there too.
             </p>
             <details className="source">
               <summary>Build it yourself</summary>

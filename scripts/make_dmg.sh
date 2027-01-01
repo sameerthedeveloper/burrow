@@ -9,7 +9,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-VERSION="0.1.0"
+VERSION="0.2.0"
 VOL="Burrow"
 scripts/bundle.sh >/dev/null
 [ -f Assets/dmg-background.png ] || swift scripts/make_dmg_background.swift
@@ -34,7 +34,7 @@ mkdir "$STAGE/.background"
 cp Assets/dmg-background.png "$STAGE/.background/background.png"
 
 [ -d "/Volumes/$VOL" ] && hdiutil detach "/Volumes/$VOL" >/dev/null 2>&1 || true
-hdiutil create -volname "$VOL" -srcfolder "$STAGE" -fs HFS+ -format UDRW -size 16m "$RW" >/dev/null
+hdiutil create -volname "$VOL" -srcfolder "$STAGE" -fs HFS+ -format UDRW -size 64m "$RW" >/dev/null
 hdiutil attach "$RW" -noverify -noautoopen >/dev/null
 cp Assets/AppIcon.icns "/Volumes/$VOL/.VolumeIcon.icns"
 SetFile -a C "/Volumes/$VOL" 2>/dev/null || true

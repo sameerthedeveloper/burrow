@@ -4,10 +4,39 @@ import SwiftUI
 /// A bar across the top that holds the glass tab switcher, then the current page.
 struct RootView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage("onboarded") private var onboarded = false
+    /// The intro plays once per launch.
+    @State private var intro = true
 
     var body: some View {
         @Bindable var model = model
-        VStack(spacing: 0) {
+        ZStack {
+            // Out of reach while covered, so Return cannot press a hidden button.
+            main.disabled(intro || !onboarded).accessibilityHidden(intro || !onboarded)
+            if !onboarded {
+                OnboardingView { scan in
+                    withAnimation(reduceMotion ? nil : .smooth(duration: 0.4)) { onboarded = true }
+                    if scan {
+                        model.section = .cleaner
+                        Task { await model.scan() }
+                    }
+                }
+                .disabled(intro)
+                .accessibilityHidden(intro)
+                .transition(.opacity)
+            }
+            if intro && !reduceMotion {
+                IntroView { intro = false }
+            }
+        }
+        .ignoresSafeArea(.container, edges: .top)
+        .onAppear { if reduceMotion { intro = false } }
+    }
+
+    private var main: some View {
+        @Bindable var model = model
+        return VStack(spacing: 0) {
             ZStack {
                 TopBand()
                 GlassSwitcher(selection: $model.section)
